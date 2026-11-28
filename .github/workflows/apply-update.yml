@@ -1,5 +1,5 @@
 name: Apply Novel OCR update ZIP
-on:
+"on":
   push:
     branches: [main]
     paths:
