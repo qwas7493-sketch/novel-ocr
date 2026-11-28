@@ -1,1 +1,73 @@
-
+name: Apply Novel OCR update ZIP
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'novel-ocr-v*-update.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: novel-ocr-update-main
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate and apply latest update
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re, stat, zipfile
+          from pathlib import Path, PurePosixPath
+          def version(s):
+              return tuple((list(map(int,s.split('.'))) + [0,0,0])[:3])
+          candidates = []
+          for p in Path('.').glob('novel-ocr-v*-update.zip'):
+              m = re.fullmatch(r'novel-ocr-v(\d+(?:\.\d+){0,2})-update\.zip', p.name)
+              if m: candidates.append((version(m[1]),m[1],p))
+          if not candidates:
+              print('No update archive'); raise SystemExit(0)
+          v, label, archive = max(candidates)
+          marker = Path('VERSION')
+          if marker.exists() and v <= version(marker.read_text().strip()):
+              print('Already up to date'); raise SystemExit(0)
+          allowed = {'app.py','index.html','requirements.txt','render.yaml','README.md','.gitignore','manifest.json','service-worker.js','sw.js','bookmarklet.txt'}
+          payload = {}
+          with zipfile.ZipFile(archive) as z:
+              for info in z.infolist():
+                  name = info.filename
+                  p = PurePosixPath(name)
+                  if ('\\' in name or p.is_absolute() or '..' in p.parts or any(part.startswith('.') for part in p.parts) and name != '.gitignore' or stat.S_ISLNK(info.external_attr >> 16)):
+                      raise SystemExit(f'Unsafe archive entry: {name}')
+                  if info.is_dir(): continue
+                  if not (name in allowed or name.startswith(('static/','templates/'))):
+                      raise SystemExit(f'Unexpected archive entry: {name}')
+                  if name in payload or info.file_size > 20_000_000:
+                      raise SystemExit(f'Duplicate or large entry: {name}')
+                  payload[name] = z.read(info)
+                  if sum(map(len,payload.values())) > 50_000_000: raise SystemExit('Archive too large')
+          if not payload: raise SystemExit('Empty update')
+          for name,data in payload.items():
+              if name.endswith('.py'): compile(data,name,'exec')
+          for name,data in payload.items():
+              p=Path(name); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(data)
+          marker.write_text(label+'\n')
+          print(f'Applied {archive.name}: {len(payload)} files')
+          PY
+      - name: Commit updated files
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No changes'
+          else
+            git commit -m 'Apply Novel OCR update automatically'
+            git push origin HEAD:main
+          fi
