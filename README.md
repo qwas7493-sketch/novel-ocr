@@ -24,3 +24,9 @@ Validation: JavaScript syntax, desktop Chromium DOM test with original image (up
 - 문단 추정: 들여쓰기, 짧은 열 끝, 기존 인용부호. 가로쓰기 긴 행의 다음 행 연결 실험.
 - 영역 재인식 1~4배, 선택적 반영 및 마지막 영역 수정 취소. 이미지 읽기 순위와 원본 ID 표시.
 - 기존 B 이미지 검사에서 후보 6곳(실제 대사 시작 3곳 포함), 닫는 인용부호 미검출. D 진단 JSON에서 打っ/た。 연결 확인. 실제 브라우저 및 모바일 검증 필요.
+
+## v0.8
+- Experimental local shape classification across vertical body columns for 「 」 『 』 ♥ ♡, using precomputed binary glyph shape templates, no remote calls or font downloads.
+- Conservative similarity and class-margin filter; scores are not calibrated probabilities. Original image crop shown. Missing endpoint pairs can be inserted in bulk only with explicit confirmation. Internal insertion positions remain manual; already recognized marks are conservatively skipped.
+- Compact review rows, low-confidence body region list and quotation count warnings. Automatic retry scheduling, fully automatic interior placement and multi-page processing are not implemented yet.
+- Existing v0.7 retry/undo, model cache and layout remain. Original recognition data unchanged. Test with symbol fixture on device before using for real novels.
