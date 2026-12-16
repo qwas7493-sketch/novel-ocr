@@ -1,6 +1,6 @@
-# Novel OCR Test v0.11
+# Novel OCR Test v0.12
 
-GitHub Pages update package. Upload `novel-ocr-v0.11-update.zip` without extracting. Existing workflow applies it.
+GitHub Pages update package. Upload `novel-ocr-v0.12-update.zip` without extracting. Existing workflow applies it.
 
 - Existing PP-OCRv6 Small model cache (`novel-ocr-models-ppocrv6-small-1`) and model asset URLs unchanged. No automatic model download.
 - 1–4× recognition scaling, capped at 4096 pixels per side and 8 megapixels. Preprocess before enlargement. Actual dimensions displayed.
@@ -52,3 +52,7 @@ Validation: JavaScript syntax, desktop Chromium DOM test with original image (up
 ## v0.11
 - Image-based heart restoration (♥/♡) requires whole-cell glyph similarity >= 0.90 in both restoration paths. No size threshold or OCR/model changes. Existing OCR text is preserved.
 - Candidate: mobile OCR and deployment verification pending.
+
+## v0.12
+- Local vertical heart restoration uses a separate background-removed, binarized image; normal OCR image and non-heart restoration remain unchanged. Reuses original column grids and realigns only columns with viable heart candidates. Existing OCR hearts are preserved; uncertain candidates are not inserted automatically.
+- No new model download; model cache unchanged. Diagnostic version and shell cache updated. Mobile OCR and deployment verification pending.

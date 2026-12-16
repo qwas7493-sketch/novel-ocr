@@ -1,16 +1,78 @@
 'use strict';
 let meta10=null,imageName10='',importName10='',resultBase10=null,rubyDone10=new Map(),rubyUndo10=[],symbolUndo10=[],cache10=null,lastReview10=null;
 const stamp10=()=>performance.now(),round10=n=>Math.round(n*10)/10;
-function capture10(sourceType='ocr'){const crop=rect?{...rect}:null;return {version:'0.11',sourceType,sourceFile:imageName10||null,importFile:sourceType==='import'?importName10:null,engine:sourceType==='import'?'external':engine,preprocess:sourceType==='import'?null:$('prep').value,requestedScale:sourceType==='import'?null:Number($('zoom').value),actualScale:sourceType==='import'||!crop?null:Math.round(preview.width/crop.w*1000)/1000,imageWidth:image?.width??null,imageHeight:image?.height??null,crop,recognitionWidth:preview.width,recognitionHeight:preview.height,languageHint:$('hint').value,direction:$('direction').value,layout:$('layoutMode').value,timing:{},createdAt:new Date().toISOString()};}
+function capture10(sourceType='ocr'){const crop=rect?{...rect}:null;return {version:'0.12',sourceType,sourceFile:imageName10||null,importFile:sourceType==='import'?importName10:null,engine:sourceType==='import'?'external':engine,preprocess:sourceType==='import'?null:$('prep').value,requestedScale:sourceType==='import'?null:Number($('zoom').value),actualScale:sourceType==='import'||!crop?null:Math.round(preview.width/crop.w*1000)/1000,imageWidth:image?.width??null,imageHeight:image?.height??null,crop,recognitionWidth:preview.width,recognitionHeight:preview.height,languageHint:$('hint').value,direction:$('direction').value,layout:$('layoutMode').value,timing:{},createdAt:new Date().toISOString()};}
 const refreshOld10=refresh;refresh=function(force=false){refreshOld10(force);lastReview10=null;};
 function reset10(){resultBase10=base;rubyDone10.clear();rubyUndo10=[];symbolUndo10=[];cache10=null;lastReview10=null;$('rubyUndo09').disabled=true;$('undoRegionEdit').disabled=true;$('undoBatch10').disabled=true;}
 const beforeLoad10=loadData;loadData=function(d,img,cropped=false){beforeLoad10(d,img,cropped);reset10();if(meta10){meta10.recognitionWidth=base.width;meta10.recognitionHeight=base.height;if(meta10.sourceType==='import'&&!meta10.sourceFile&&typeof d.metadata?.sourceFile==='string')meta10.sourceFile=d.metadata.sourceFile;}};
 function colCache10(d){if(cache10&&cache10.base===base&&cache10.img===runImage&&cache10.columns===d.columns)return cache10;const t=stamp10(),cols=new Map();for(const i of d.a.groups.flat().filter(i=>!d.a.ruby.has(i.id))){const c=d.columns.get(i.id);if(!c?.grid)continue;const cs=Position10.cells(d.ctx,i,c.grid),shapes=Position10.filterHeartShapes(c.grid,cs,c.shapes),allShapes=Position10.filterHeartShapes(c.grid,cs,c.allShapes||c.shapes),types=Position10.marks(i,c.grid,cs,allShapes);cols.set(i.id,{...c,shapes,allShapes,cs,types});}cache10={base,img:runImage,columns:d.columns,cols,ms:round10(stamp10()-t)};return cache10;}
-function suggest10(d,cache){const out={plans:[],rows:[],byId:new Map()},t=stamp10();const baseline=proposals09({...d,columns:new Map([...d.columns,...cache.cols])});for(const i of d.a.groups.flat().filter(i=>!d.a.ruby.has(i.id))){const c=cache.cols.get(i.id);if(!c)continue;const old=baseline.plans.find(x=>x.i===i),initial=old?.next||i.text;const p=Position10.propose({...i,text:initial},c.grid,c.cs,c.types);const next=p.next;out.byId.set(i.id,{p,c,initial});if(next!==i.text)out.plans.push({i,old:i.text,next,count:(old?.count||0)+p.safe.length});
+function suggestBase10(d,cache){const out={plans:[],rows:[],byId:new Map()},t=stamp10();const baseline=proposals09({...d,columns:new Map([...d.columns,...cache.cols])});for(const i of d.a.groups.flat().filter(i=>!d.a.ruby.has(i.id))){const c=cache.cols.get(i.id);if(!c)continue;const old=baseline.plans.find(x=>x.i===i),initial=old?.next||i.text;const p=Position10.propose({...i,text:initial},c.grid,c.cs,c.types);const next=p.next;out.byId.set(i.id,{p,c,initial});if(next!==i.text)out.plans.push({i,old:i.text,next,count:(old?.count||0)+p.safe.length});
  // Review candidates are expressed relative to the actual current line, not virtual restored text.
  if(initial===i.text)for(const r of p.rows)out.rows.push({...r,i});else if(p.rows.some(r=>!r.safe)){const q=Position10.propose(i,c.grid,c.cs,c.types);for(const r of q.rows.filter(r=>!r.safe))out.rows.push({...r,i});}
  }
  out.ms=round10(stamp10()-t);return out;
+}
+// v0.12: keep the normal symbol/ruby path; use a private binary copy only for heart restoration.
+const isHeart12=mark=>mark==='♥'||mark==='♡';
+function heartColumns12(d,cache){
+ if(cache.heart12)return cache.heart12;
+ const start=stamp10(),cols=new Map(),ids=new Set();
+ const w=d.ctx.canvas.width,h=d.ctx.canvas.height,canvas=document.createElement('canvas');
+ canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ ctx.putImageData(d.ctx.getImageData(0,0,w,h),0,0);
+ // The normal run image already has its selected preprocessing. Never mutate that canvas.
+ if(meta10?.preprocess!=='background'&&meta10?.preprocess!=='binary')enhanceCanvas(ctx,w,h,'background');
+ if(meta10?.preprocess!=='binary')enhanceCanvas(ctx,w,h,'binary');
+ for(const i of d.a.groups.flat().filter(i=>!d.a.ruby.has(i.id))){
+  const c=cache.cols.get(i.id);if(!c?.grid)continue;
+  const u=Math.max(8,i.w),r=crop08(ctx,i.x-u*.08,i.y-u*.45,i.w+u*.16,i.h+u*1.0);
+  const binary=r?Symbol08.scan(r.pixels.data,r.w,r.h,u).filter(x=>isHeart12(x.mark)&&x.score>=.94&&x.margin>=.12).map(({pixels,...v})=>({...v,x:v.x+r.x,y:v.y+r.y})):[];
+  if(!binary.length)continue;
+  const cs=Position10.cells(ctx,i,c.grid),hearts=Position10.filterHeartShapes(c.grid,cs,binary);
+  if(!hearts.length)continue;
+  const shapes=[...c.shapes.filter(x=>!isHeart12(x.mark)),...hearts],allShapes=[...c.allShapes.filter(x=>!isHeart12(x.mark)),...hearts];
+  cols.set(i.id,{...c,cs,shapes,allShapes,types:Position10.marks(i,c.grid,cs,allShapes)});ids.add(i.id);
+ }
+ // Only masks, shapes and reused grids persist; the temporary canvas is not retained.
+ return cache.heart12={cols,ids,ms:round10(stamp10()-start)};
+}
+function added12(raw,out){
+ const a=Array.from(raw),added=[];let j=0;
+ for(const c of out){if(c===a[j])j++;else added.push({i:j,c});}
+ return j===a.length?added:null;
+}
+function mergeHearts12(raw,normal,binary){
+ const a=added12(raw,normal),b=added12(raw,binary);
+ if(!a||!b)return null; // fail closed: do not replace OCR text.
+ const n=a.filter(x=>!isHeart12(x.c)),h=b.filter(x=>isHeart12(x.c)),out=[],chars=Array.from(raw);
+ const key=x=>x.i+':'+x.c;
+ for(let i=0;i<=chars.length;i++){
+  const plain=n.filter(x=>x.i===i),hearts=h.filter(x=>x.i===i),bin=b.filter(x=>x.i===i);
+  if(!hearts.length)out.push(...plain);
+  else if(plain.map(key).join()===bin.filter(x=>!isHeart12(x.c)).map(key).join())out.push(...bin);
+  else { // preserve normal punctuation order, even when the binary pass disagrees.
+   const at=plain.findIndex(x=>'」』'.includes(x.c)),k=at<0?plain.length:at;
+   out.push(...plain.slice(0,k),...hearts,...plain.slice(k));
+  }
+ }
+ return {next:chars.concat(['']).map((c,i)=>out.filter(x=>x.i===i).map(x=>x.c).join('')+c).join(''),count:out.length};
+}
+function suggest10(d,cache){
+ const t=stamp10(),normal=suggestBase10(d,cache);
+ const already=!!cache.heart12,heart=heartColumns12(d,cache);
+ const sub={...d,a:{...d.a,groups:d.a.groups.map(g=>g.filter(i=>heart.ids.has(i.id)))}};
+ const binary=suggestBase10(sub,{...cache,cols:heart.cols});
+ const plans=[],rows=[...normal.rows.filter(r=>!isHeart12(r.c.mark)),...binary.rows.filter(r=>isHeart12(r.c.mark))];
+ for(const i of d.a.groups.flat().filter(i=>!d.a.ruby.has(i.id))){
+  const a=normal.byId.get(i.id),b=binary.byId.get(i.id);
+  if(!a)continue;
+  const merged=mergeHearts12(i.text,a.p.next,b?.p.next??i.text);
+  if(!merged)continue;
+  a.p={...a.p,next:merged.next};
+  if(merged.next!==i.text)plans.push({i,old:i.text,...merged});
+ }
+ return {...normal,plans,rows,ms:round10(stamp10()-t),heartAnalysisMs:already?0:heart.ms};
 }
 function rollbackSymbols10(){const batch=symbolUndo10.at(-1);if(!batch||batch.base!==base||busy||!preserve())return;if(batch.edits.some(e=>!lines.includes(e.i)||e.i.text!==e.next)){alert('다른 수정이 먼저 반영되었습니다. 해당 수정부터 취소하세요.');return;}for(const e of batch.edits)e.i.text=e.old;symbolUndo10.pop();refresh(true);scan10(false);};
 function applySymbols10(plans){const edits=plans.filter(p=>lines.includes(p.i)&&p.i.text===p.old&&p.next!==p.old);if(!edits.length)return 0;symbolUndo10.push({base,edits});for(const e of edits)e.i.text=e.next;return edits.reduce((n,e)=>n+e.count,0);}
@@ -40,7 +102,7 @@ function scan10(auto=false){if(busy)return;if(resultBase10!==base)reset10();cons
  const missing=missingRuby10(d);const renderStart=stamp10();let display=p;if(applied){display={rows:p.rows.filter(r=>!r.safe),plans:[]}; // re-evaluate ambiguous rows on current text when manually rescanned
  if(display.rows.length){const q=suggest10(d,cache);display=q;}}
  const remaining=rr.out.filter(e=>!rubyDone10.has(e.key));render10(d,display,remaining,missing);
- if(meta10){meta10.timing={...meta10.timing,gridAndShapeMs:gridMs,cellMaskMs:cache.ms,symbolAlignmentMs:p.ms,rubyAlignmentMs:rr.ms,applyAndReviewMs:round10(renderStart-applyTime-rr.ms),renderMs:round10(stamp10()-renderStart),correctionTotalMs:round10(stamp10()-start)};meta10.restoredSymbols=auto09Count;meta10.autoRuby=Array.from(rubyDone10.values()).filter(x=>x.auto).length;}
+ if(meta10){meta10.timing={...meta10.timing,gridAndShapeMs:gridMs,cellMaskMs:cache.ms,symbolAlignmentMs:p.ms,heartAnalysisMs:p.heartAnalysisMs,rubyAlignmentMs:rr.ms,applyAndReviewMs:round10(renderStart-applyTime-rr.ms),renderMs:round10(stamp10()-renderStart),correctionTotalMs:round10(stamp10()-start)};meta10.restoredSymbols=auto09Count;meta10.autoRuby=Array.from(rubyDone10.values()).filter(x=>x.auto).length;}
  return {applied,autoRuby,ms:round10(stamp10()-start)};
 }
 scan09=scan10;
@@ -52,7 +114,7 @@ const fileOld10=$('file').onchange;$('file').onchange=async e=>{const f=e.target
 const importOld10=$('importJson').onchange;$('importJson').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;const old=base,prev=meta10;importName10=f.name;meta10=capture10('import');await importOld10(e);if(base===old)meta10=prev;};
 $('run').onclick=async()=>{if(busy||modelBusy||!image)return;const prev=meta10,old=base,oldReport=report,started=stamp10(),token=imageToken;meta10=capture10();await runBefore09();if(base===old&&(!report||report===oldReport)){meta10=prev;return;}if(imageToken!==token)return;meta10.timing.ocrWallMs=round10(stamp10()-started);meta10.timing.paddleMetrics=engine==='paddle'?rawData?.metrics||null:null;if(base!==old&&localMode&&runImage&&$('direction').value==='vertical'&&engine==='paddle'&&($('autoSymbols09').checked||$('autoRuby10').checked)){try{const r=scan10(true);if(r){$('status').textContent+=` · 보정 ${(r.ms/1000).toFixed(2)}초 · 총 ${((stamp10()-started)/1000).toFixed(2)}초`;if(compareRuns.length){compareRuns.at(-1).text=$('result').value;renderCompare();}}}catch(e){$('symbolSummary').textContent='보정 실패: '+e.message;}}
  meta10.timing.totalWallMs=round10(stamp10()-started);};
-const filename10=()=>{const m=meta10||{},name=(m.sourceFile||m.importFile||'image').replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,80),prep=({original:'원본',gray:'회색조',contrast:'명암',binary:'흑백',adaptive:'적응형',background:'배경제거'})[m.preprocess]||'조건미상';return `${name}_v0.11_${prep}_${m.requestedScale??'unknown'}x_진단.json`;};
+const filename10=()=>{const m=meta10||{},name=(m.sourceFile||m.importFile||'image').replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,80),prep=({original:'원본',gray:'회색조',contrast:'명암',binary:'흑백',adaptive:'적응형',background:'배경제거'})[m.preprocess]||'조건미상';return `${name}_v0.12_${prep}_${m.requestedScale??'unknown'}x_진단.json`;};
 $('json').onclick=()=>{const metadata={...(meta10||capture10('import')),currentDirection:$('direction').value,currentLayout:$('layoutMode').value,rubyMode:$('rubyMode').value,autoSymbols:$('autoSymbols09').checked,autoRuby:$('autoRuby10').checked,readingEntries:Reading10.count(),rubyDecisions:[...rubyDone10.values()],unresolvedRuby:lastReview10?.ruby.map(r=>({region:r.r.id,body:r.i.id,reading:r.q.text,hint:r.hint,classification:r.classification}))||[],missingRuby:lastReview10?.missing.map(r=>({body:r.i.id,x:r.x,y:r.y,w:r.w,h:r.h,broad:!!r.broad}))||[],unresolvedSymbols:lastReview10?.symbols.map(r=>({id:r.i.id,mark:r.c.mark,index:r.index,score:r.c.score}))||[]};let data;if(localMode&&base)data={format:'novel-ocr-diagnostic-v03',width:base.width,height:base.height,rec_texts:lines.map(i=>i.text),rec_polys:lines.map(i=>i.poly),rec_scores:lines.map(i=>i.score),raw:rawData,region:filterRect,excluded:[...excluded],editedText:$('result').value,metadata};else data={...report,editedText:$('result').value,metadata};download(filename10(),JSON.stringify(data,null,2),'application/json');};
 for(const id of ['txt','readerExport']){const old=$(id).onclick;$(id).onclick=()=>{if($('rubyMode').value==='separate'&&localMode&&base&&layoutFor(active(),$('direction').value).ruby.size&&!confirm('미확정 후리가나가 본문에서 분리되어 있습니다. 현재 본문 그대로 저장할까요?'))return;old();};}
 $('dictImport10').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8e6)throw Error('8 MB 이하 TSV 또는 JSON만 지원합니다.');const text=await f.text(),n=Reading10.load(text);let stored=true;try{localStorage.setItem('novel-ocr-readings10',text);}catch{stored=false;}$('dictStatus10').textContent=`사용자 사전 ${n}개 · 총 ${Reading10.count()}개 · ${stored?'기기 저장 완료':'현재 세션만 적용 (저장소 부족)'}`;}catch(err){$('dictStatus10').textContent=err.message;}finally{e.target.value='';}};
