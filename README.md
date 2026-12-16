@@ -1,6 +1,6 @@
-# Novel OCR Test v0.12
+# Novel OCR Test v0.15
 
-GitHub Pages update package. Upload `novel-ocr-v0.12-update.zip` without extracting. Existing workflow applies it.
+GitHub Pages update package. Upload `novel-ocr-v0.15-update.zip` without extracting. Existing workflow applies it.
 
 - Existing PP-OCRv6 Small model cache (`novel-ocr-models-ppocrv6-small-1`) and model asset URLs unchanged. No automatic model download.
 - 1–4× recognition scaling, capped at 4096 pixels per side and 8 megapixels. Preprocess before enlargement. Actual dimensions displayed.
@@ -69,3 +69,12 @@ Validation: JavaScript syntax, desktop Chromium DOM test with original image (up
 - 페이지별 텍스트 편집, 진단 JSON, 별도 전체 TXT/작업 백업/Novel Reader 원문 JSON. 자동 연결은 문장부호 기준의 추정이며 연속/페이지 구분 선택 가능. 미완료 구간은 붙이지 않음. 백업에는 원본 이미지·API 키 미포함; 파일 다시 선택하면 SHA-256으로 연결(동일 파일명이지만 내용 다르면 확인). 누락 페이지 삽입 및 해당 페이지만 인식 가능. 백업은 수동 버튼으로 저장; 브라우저 자동 복구/자동 저장은 미포함.
 - 단일 OCR에 현재 결과가 있으면 일괄 인식 전 비울 것인지 확인한다. 결과를 먼저 저장할 것. 일괄 프로젝트는 로컬 메모리에 있어 브라우저 종료 전 백업 필수. 별도 Google Drive API 없음.
 - 검증: 생산 코드의 모의 DOM+Canvas+OCR 스텁 통합, 기존 이미지/진단 회귀, Reader v31 실제 파서 함수 확인. 실제 모바일 브라우저, Google Drive 다중 선택, 생산 OCR 엔진 대량 실행/PWA 갱신은 아직 미검증.
+
+## v0.15 — 실제 스캔 정렬 보정 및 일괄 OCR 작업 개선
+- 명시적인 세로 상하 2단/양면 2단에서 긴 본문 열의 중심과 경계를 사용해 상·하단을 분리. 후리가나 판정의 허용 거리를 좁혀 인접 본문 열이 후리가나로 오분류되는 문제 완화.
+- 작은 가나 일반 글자→작은 글자 치환은 글자 셀 면적 비율 0.55 이하일 때만 자동 적용. 모호한 치환은 검수 대상으로 남김. 누락 삽입 및 장음 계획은 기존 방식 유지. 하트 자동 복원은 배경 제거와 이진화 경로의 동일 위치/종류 일치 요구. 원시 결과와 기존 수동 편집 보존.
+- 일괄 작업을 페이지 관리 / OCR 설정 / 검수 / 저장·복원으로 분리. 인식 버튼 하단 고정, 밝은 회색 및 다크 테마, 상단 제목·작가 공유. 전체 공통 또는 홀짝 영역 적용, 공통 영역 복사, 잠금·이동·8개 조절 핸들·비율 입력.
+- 전체 재인식(확인 경고 필수), 선택 재인식, 실패만 재시도, 페이지별 성공 시에만 기존 텍스트 교체. 설정·원본 변경 시 재인식 필요 표시. 순차 실행 유지, 배치 내 중복 모델 확인 줄임, 단계별 진단 시간 및 예상 시간, 선택적 화면 유지.
+- IndexedDB에 현재 작품, 페이지 순서, 설정, OCR 원시/진단 결과와 수정 본문 자동 저장. 브라우저 재실행 시 복원; 원본 파일 자체는 저장하지 않아 필요한 이미지를 다시 연결해야 함. 작업 중 종료된 페이지는 대기 상태로 복원. 이미지 해시로 재연결. 용량 제한·데이터 삭제·비공개 모드 등 환경에 따라 수동 JSON 백업 필요. 여러 탭 충돌 시 저장 중단 및 경고. 화면 꺼짐/백그라운드에서도 실행 지속을 보장하지 않음.
+- 일괄 내보내기 파일명: 제목_작가_페이지수p_원문.txt / .json, 제목_작가_페이지수p_ocr_backup.json (날짜 제외). 원문 JSON 형식 유지. 단일 OCR 기능과 모델 캐시 유지, 새로운 모델/번역/API 불필요.
+- 실제 새 버전의 스마트폰 OCR 추론, 스캔 글꼴 전체 정확도, 모바일 속도 및 저장 용량은 사용자 환경 검증 필요. Chrome 테스트는 실제 IndexedDB 및 UI, OCR 입력/결과 모의 모델로 검증. 기존 실제 OCR 진단과 원본 픽셀 재생은 별도 검증.

@@ -1,7 +1,7 @@
 'use strict';
 let meta10=null,imageName10='',importName10='',resultBase10=null,rubyDone10=new Map(),rubyUndo10=[],symbolUndo10=[],cache10=null,lastReview10=null;
 const stamp10=()=>performance.now(),round10=n=>Math.round(n*10)/10;
-function capture10(sourceType='ocr'){const crop=rect?{...rect}:null;return {version:'0.14',sourceType,sourceFile:imageName10||null,importFile:sourceType==='import'?importName10:null,engine:sourceType==='import'?'external':engine,preprocess:sourceType==='import'?null:$('prep').value,requestedScale:sourceType==='import'?null:Number($('zoom').value),actualScale:sourceType==='import'||!crop?null:Math.round(preview.width/crop.w*1000)/1000,imageWidth:image?.width??null,imageHeight:image?.height??null,crop,recognitionWidth:preview.width,recognitionHeight:preview.height,languageHint:$('hint').value,direction:$('direction').value,layout:$('layoutMode').value,timing:{},createdAt:new Date().toISOString()};}
+function capture10(sourceType='ocr'){const crop=rect?{...rect}:null;return {version:'0.15',sourceType,sourceFile:imageName10||null,importFile:sourceType==='import'?importName10:null,engine:sourceType==='import'?'external':engine,preprocess:sourceType==='import'?null:$('prep').value,requestedScale:sourceType==='import'?null:Number($('zoom').value),actualScale:sourceType==='import'||!crop?null:Math.round(preview.width/crop.w*1000)/1000,imageWidth:image?.width??null,imageHeight:image?.height??null,crop,recognitionWidth:preview.width,recognitionHeight:preview.height,languageHint:$('hint').value,direction:$('direction').value,layout:$('layoutMode').value,timing:{},createdAt:new Date().toISOString()};}
 const refreshOld10=refresh;refresh=function(force=false){refreshOld10(force);lastReview10=null;};
 function reset10(){resultBase10=base;rubyDone10.clear();rubyUndo10=[];symbolUndo10=[];cache10=null;lastReview10=null;$('rubyUndo09').disabled=true;$('undoRegionEdit').disabled=true;$('undoBatch10').disabled=true;}
 const beforeLoad10=loadData;loadData=function(d,img,cropped=false){beforeLoad10(d,img,cropped);reset10();if(meta10){meta10.recognitionWidth=base.width;meta10.recognitionHeight=base.height;if(meta10.sourceType==='import'&&!meta10.sourceFile&&typeof d.metadata?.sourceFile==='string')meta10.sourceFile=d.metadata.sourceFile;}};
@@ -45,12 +45,12 @@ function added12(raw,out){
 function mergeHearts12(raw,normal,binary){
  const a=added12(raw,normal),b=added12(raw,binary);
  if(!a||!b)return null; // fail closed: do not replace OCR text.
- const n=a.filter(x=>!isHeart12(x.c)),h=b.filter(x=>isHeart12(x.c)),out=[],chars=Array.from(raw);
+ const n=a.filter(x=>!isHeart12(x.c)),h=b.filter(x=>isHeart12(x.c)&&a.filter(y=>y.i===x.i&&y.c===x.c).length>b.slice(0,b.indexOf(x)).filter(y=>y.i===x.i&&y.c===x.c).length),out=[],chars=Array.from(raw);
  const key=x=>x.i+':'+x.c;
  for(let i=0;i<=chars.length;i++){
   const plain=n.filter(x=>x.i===i),hearts=h.filter(x=>x.i===i),bin=b.filter(x=>x.i===i);
   if(!hearts.length)out.push(...plain);
-  else if(plain.map(key).join()===bin.filter(x=>!isHeart12(x.c)).map(key).join())out.push(...bin);
+  else if(plain.map(key).join()===bin.filter(x=>!isHeart12(x.c)).map(key).join())out.push(...bin.filter(x=>!isHeart12(x.c)||hearts.includes(x)));
   else { // preserve normal punctuation order, even when the binary pass disagrees.
    const at=plain.findIndex(x=>'」』'.includes(x.c)),k=at<0?plain.length:at;
    out.push(...plain.slice(0,k),...hearts,...plain.slice(k));
@@ -63,7 +63,7 @@ function suggest10(d,cache){
  const already=!!cache.heart12,heart=heartColumns12(d,cache);
  const sub={...d,a:{...d.a,groups:d.a.groups.map(g=>g.filter(i=>heart.ids.has(i.id)))}};
  const binary=suggestBase10(sub,{...cache,cols:heart.cols});
- const plans=[],rows=[...normal.rows.filter(r=>!isHeart12(r.c.mark)),...binary.rows.filter(r=>isHeart12(r.c.mark))];
+ const plans=[],rows=[...normal.rows.filter(r=>!isHeart12(r.c.mark)),...binary.rows.filter(r=>isHeart12(r.c.mark)).map(r=>({...r,safe:!!r.safe&&(added12(r.i.text,normal.byId.get(r.i.id)?.p.next??r.i.text)||[]).some(q=>q.i===r.index&&q.c===r.c.mark)}))];
  for(const i of d.a.groups.flat().filter(i=>!d.a.ruby.has(i.id))){
   const a=normal.byId.get(i.id),b=binary.byId.get(i.id);
   if(!a)continue;
@@ -87,6 +87,9 @@ function augmentKana13(d,cache,p){
   if(raw[i.id]?.text!==i.text){const saved=cache.kana13Pending.get(i.id);if(saved?.old===i.text)reviews.push(...saved.rows.map(q=>({i,q,old:i.text})));continue;}
   const k=Kana13.analyze(cache.kana13,i),existing=plans.get(i.id),oldAdds=existing?added12(i.text,existing.next):[],accepted=[];
   for(const e of k.edits){
+   if(e.kind==='kana'&&e.old){let n=0;for(const ch of e.str)if(ch===[...e.old][n])n++;
+    if(n!==[...e.old].length){const r=cache.kana13.regions.find(r=>r.id===i.id),cells=r?.cells.filter(q=>q.a>=e.row.y-r.y&&q.b<=e.row.y-r.y+e.row.h)||[];if(!cells.length||cells.some(q=>q.ratio>.55)){e.row.action='review';continue;}}
+   }
    if(!oldAdds||oldAdds.some(a=>Kana13.conflict(e,{k:a.i,len:0}))){e.row.action='review';continue;}
    accepted.push(e);
   }
@@ -103,7 +106,7 @@ function augmentKana13(d,cache,p){
   const pending=[];
   for(const q of k.rows){
    diagnostic.push({id:i.id,mark:q.mark,kind:q.kind,score:q.score,y:q.y,index:q.anchor?.k??null,anchorMargin:q.anchorMargin,lengthRatio:q.lengthRatio??null,action:q.action});
-   if(q.kind==='bar'&&q.action==='review'&&q.anchor&&q.anchor.old!==q.anchor.str){
+   if(q.action==='review'&&q.anchor&&q.anchor.old!==q.anchor.str){
     reviews.push({i,q,old:i.text});
     const edits=[...combined,...accepted],a=q.anchor;
     const unsafe=!oldAdds||edits.some(e=>Kana13.conflict(e,a));
@@ -124,9 +127,9 @@ function renderKana13(d,p){
   const row=document.createElement('div');row.className='symbolRow08';
   const cv=document.createElement('canvas'),crop=crop08(d.ctx,i.x-i.w*.12,q.y-i.w*.8,i.w*1.24,q.h+i.w*1.6);
   if(crop){cv.width=crop.w;cv.height=crop.h;cv.getContext('2d').putImageData(crop.pixels,0,0);}
-  const body=document.createElement('div'),label=document.createElement('div');label.textContent='장음 확인 후보 · 대시/세로획 가능성 · 원본 확인 필요';body.append(label);
+  const body=document.createElement('div'),label=document.createElement('div');label.textContent=q.kind==='kana'?'작은 가나 치환 확인 · 원본 확인 필요':'장음 확인 후보 · 대시/세로획 가능성 · 원본 확인 필요';body.append(label);
   const original=document.createElement('small');original.textContent='현재: '+old;body.append(original);
-  const inp=document.createElement('input');inp.lang='ja';inp.value=q.anchor?Kana13.apply(old,[q.anchor]):old;inp.style.width='100%';inp.setAttribute('aria-label','장음 후보 확인');body.append(inp);
+  const inp=document.createElement('input');inp.lang='ja';inp.value=q.anchor?Kana13.apply(old,[q.anchor]):old;inp.style.width='100%';inp.setAttribute('aria-label','가나·장음 후보 확인');body.append(inp);
   const btn=document.createElement('button');btn.textContent='확인 후 적용';btn.onclick=()=>{if(busy||d.base!==base||d.img!==runImage||!active().includes(i)||i.text!==old||!inp.value||inp.value===old||!preserve())return;editRegion(i,inp.value);refresh(true);scan10(false);};
   const skip=document.createElement('button');skip.textContent='무시';skip.onclick=()=>row.remove();body.append(btn,skip);row.append(cv,body);$('quoteList').append(row);
  }
@@ -169,9 +172,9 @@ const undoOld10=$('undoRegionEdit').onclick;$('undoRegionEdit').onclick=()=>{if(
 $('rubyUndo09').onclick=undoRuby10;
 const fileOld10=$('file').onchange;$('file').onchange=async e=>{const f=e.target.files[0];if(!busy&&f){imageName10=f.name;cache10=null;lastReview10=null;}await fileOld10(e);};
 const importOld10=$('importJson').onchange;$('importJson').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;const old=base,prev=meta10;importName10=f.name;meta10=capture10('import');await importOld10(e);if(base===old)meta10=prev;};
-$('run').onclick=async()=>{if(busy||modelBusy||!image)return;const prev=meta10,old=base,oldReport=report,started=stamp10(),token=imageToken;meta10=capture10();await runBefore09();if(base===old&&(!report||report===oldReport)){meta10=prev;return;}if(imageToken!==token)return;meta10.timing.ocrWallMs=round10(stamp10()-started);meta10.timing.paddleMetrics=engine==='paddle'?rawData?.metrics||null:null;if(base!==old&&localMode&&runImage&&$('direction').value==='vertical'&&engine==='paddle'&&($('autoSymbols09').checked||$('autoRuby10').checked)){try{const r=scan10(true);if(r){$('status').textContent+=` · 보정 ${(r.ms/1000).toFixed(2)}초 · 총 ${((stamp10()-started)/1000).toFixed(2)}초`;if(compareRuns.length){compareRuns.at(-1).text=$('result').value;renderCompare();}}}catch(e){$('symbolSummary').textContent='보정 실패: '+e.message;}}
+$('run').onclick=async()=>{if(busy||modelBusy||!image)return;const prev=meta10,old=base,oldReport=report,started=stamp10(),token=imageToken;meta10=capture10();await runBefore09();if(base===old&&(!report||report===oldReport)){meta10=prev;return;}if(imageToken!==token)return;Object.assign(meta10.timing,runTiming15);meta10.timing.ocrWallMs=round10(stamp10()-started);meta10.timing.paddleMetrics=engine==='paddle'?rawData?.metrics||null:null;if(base!==old&&localMode&&runImage&&$('direction').value==='vertical'&&engine==='paddle'&&($('autoSymbols09').checked||$('autoRuby10').checked)){try{const r=scan10(true);if(r){$('status').textContent+=` · 보정 ${(r.ms/1000).toFixed(2)}초 · 총 ${((stamp10()-started)/1000).toFixed(2)}초`;if(compareRuns.length){compareRuns.at(-1).text=$('result').value;renderCompare();}}}catch(e){$('symbolSummary').textContent='보정 실패: '+e.message;}}
  meta10.timing.totalWallMs=round10(stamp10()-started);};
-const filename10=()=>{const m=meta10||{},name=(m.sourceFile||m.importFile||'image').replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,80),prep=({original:'원본',gray:'회색조',contrast:'명암',binary:'흑백',adaptive:'적응형',background:'배경제거'})[m.preprocess]||'조건미상';return `${name}_v0.14_${prep}_${m.requestedScale??'unknown'}x_진단.json`;};
+const filename10=()=>{const m=meta10||{},name=(m.sourceFile||m.importFile||'image').replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,80),prep=({original:'원본',gray:'회색조',contrast:'명암',binary:'흑백',adaptive:'적응형',background:'배경제거'})[m.preprocess]||'조건미상';return `${name}_v0.15_${prep}_${m.requestedScale??'unknown'}x_진단.json`;};
 $('json').onclick=()=>{const metadata={...(meta10||capture10('import')),currentDirection:$('direction').value,currentLayout:$('layoutMode').value,rubyMode:$('rubyMode').value,autoSymbols:$('autoSymbols09').checked,autoRuby:$('autoRuby10').checked,readingEntries:Reading10.count(),rubyDecisions:[...rubyDone10.values()],unresolvedRuby:lastReview10?.ruby.map(r=>({region:r.r.id,body:r.i.id,reading:r.q.text,hint:r.hint,classification:r.classification}))||[],missingRuby:lastReview10?.missing.map(r=>({body:r.i.id,x:r.x,y:r.y,w:r.w,h:r.h,broad:!!r.broad}))||[],unresolvedSymbols:lastReview10?.symbols.map(r=>({id:r.i.id,mark:r.c.mark,index:r.index,score:r.c.score}))||[]};let data;if(localMode&&base)data={format:'novel-ocr-diagnostic-v03',width:base.width,height:base.height,rec_texts:lines.map(i=>i.text),rec_polys:lines.map(i=>i.poly),rec_scores:lines.map(i=>i.score),raw:rawData,region:filterRect,excluded:[...excluded],editedText:$('result').value,metadata};else data={...report,editedText:$('result').value,metadata};download(filename10(),JSON.stringify(data,null,2),'application/json');};
 for(const id of ['txt','readerExport']){const old=$(id).onclick;$(id).onclick=()=>{if($('rubyMode').value==='separate'&&localMode&&base&&layoutFor(active(),$('direction').value).ruby.size&&!confirm('미확정 후리가나가 본문에서 분리되어 있습니다. 현재 본문 그대로 저장할까요?'))return;old();};}
 $('dictImport10').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8e6)throw Error('8 MB 이하 TSV 또는 JSON만 지원합니다.');const text=await f.text(),n=Reading10.load(text);let stored=true;try{localStorage.setItem('novel-ocr-readings10',text);}catch{stored=false;}$('dictStatus10').textContent=`사용자 사전 ${n}개 · 총 ${Reading10.count()}개 · ${stored?'기기 저장 완료':'현재 세션만 적용 (저장소 부족)'}`;}catch(err){$('dictStatus10').textContent=err.message;}finally{e.target.value='';}};
