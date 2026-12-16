@@ -30,3 +30,12 @@ Validation: JavaScript syntax, desktop Chromium DOM test with original image (up
 - Conservative similarity and class-margin filter; scores are not calibrated probabilities. Original image crop shown. Missing endpoint pairs can be inserted in bulk only with explicit confirmation. Internal insertion positions remain manual; already recognized marks are conservatively skipped.
 - Compact review rows, low-confidence body region list and quotation count warnings. Automatic retry scheduling, fully automatic interior placement and multi-page processing are not implemented yet.
 - Existing v0.7 retry/undo, model cache and layout remain. Original recognition data unchanged. Test with symbol fixture on device before using for real novels.
+
+## v0.9
+- 기본 전처리 배경 제거, 일본어 세로쓰기 및 1배 기본값 유지. 원본 비교 가능.
+- 세로 열의 잉크 분포에서 글자 간격을 추정하고, OCR 문자열과 글자 칸을 동적 정렬하여 내부 인용부호/하트의 삽입 위치 후보 제공. 위치가 불확실하면 여러 후보 또는 직접 수정으로 표시.
+- OCR 직후 높은 유사도의 양끝 인용부호 짝 및 설명 가능한 글자 수·정렬 조건을 만족한 내부 하트를 자동 복원 (기본 켜짐, 끄기 가능). 다른 내부 인용부호는 검수 대상으로 남김. 모양 유사도와 위치 추정은 정확도를 보장하지 않음. 다른 누락 문자를 생성하지 않음. 원시 OCR은 그대로 유지; 영역 수정 취소 가능.
+- 후리가나를 본문 단어에 연결하는 위치 후보. 일반 독음 생략 또는 특수 독음 괄호 추가를 직접 선택하고 취소 가능. 독음 의미 자동 판단 및 합쳐진 후리가나의 분리는 미지원.
+- 이미지 템플릿 스코어 계산 최적화 및 현재 인식 이미지 검사 캐싱. 새 OCR 또는 API 호출 없음. 기존 SDK/모델 캐시 변경 없음.
+- 진단 (16) 최초 OCR + 기호 테스트 PNG 재현 검증: 7쌍의 양끝 인용부호 + 내부 ♥ 1개를 올바른 위치에 복원 후보로 확인. 나머지 모호한 내부 기호는 검수로 남음. 반복 적용 시 일괄 후보 중복 없음. 진단 (13) + 후리가나 PNG에서 放課後, 相澤, 明日, 場所, 個性, 希望 연결 후보 확인; 다른 후보는 불확실하거나 잘못 연결될 수 있음.
+- 실제 PaddleOCR 재실행, 브라우저 UI 및 스마트폰 속도는 미검증 (현재 환경의 Chromium 실행 파일 없음). 테스트 결과는 기존 진단의 좌표와 PNG를 대상으로 한 로컬 알고리즘 검증. 실제 다른 글꼴/배경의 결과는 반드시 확인.
