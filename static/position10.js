@@ -34,6 +34,6 @@ const Position10=(()=>{
  }
  function splitRuby(ctx,r){const x=Math.max(0,Math.floor(r.x)),y=Math.max(0,Math.floor(r.y)),w=Math.min(ctx.canvas.width-x,Math.ceil(r.w)),h=Math.min(ctx.canvas.height-y,Math.ceil(r.h));if(w<2||h<2)return [r];const d=ctx.getImageData(x,y,w,h).data,ink=[];for(let Y=0;Y<h;Y++){let n=0;for(let X=0;X<w;X++){const k=(Y*w+X)*4;if(d[k+3]>100&&(.299*d[k]+.587*d[k+1]+.114*d[k+2])<180)n++;}if(n)ink.push(Y);}if(ink.length<2)return [r];let gap=0,at=0;for(let j=1;j<ink.length;j++)if(ink[j]-ink[j-1]>gap){gap=ink[j]-ink[j-1];at=j;}if(gap<w*.75)return [r];let a=ink.slice(0,at),b=ink.slice(at),n=Position09.chars(r.text),k=Math.round(n.length*(a.at(-1)-a[0]+1)/((a.at(-1)-a[0]+1)+(b.at(-1)-b[0]+1)));if(k<=0||k>=n.length)return [r];return [{...r,text:n.slice(0,k).join(''),y:y+a[0],h:a.at(-1)-a[0]+1,split:true,part:0},{...r,text:n.slice(k).join(''),y:y+b[0],h:b.at(-1)-b[0]+1,split:true,part:1}];}
  function rubyHints(r,p){const a=p.a?.spans(r)||[],b=p.b?.spans(r)||[];const x=a[0],y=b[0];if(!x)return {word:'',certain:false};return {...x,certain:!!y&&x.word===y.word&&x.start===y.start&&x.end===y.end&&x.score<3&&y.score<3};}
- return {cells,filterHeartShapes,marks,align,propose,apply,balanced,splitRuby,rubyHints};
+ return {cells,filterHeartShapes,marks,align,propose,apply,balanced,splitRuby,rubyHints,cell,glyph,similarity};
 })();
 if(typeof module!=='undefined')module.exports=Position10;

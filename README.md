@@ -56,3 +56,8 @@ Validation: JavaScript syntax, desktop Chromium DOM test with original image (up
 ## v0.12
 - Local vertical heart restoration uses a separate background-removed, binarized image; normal OCR image and non-heart restoration remain unchanged. Reuses original column grids and realigns only columns with viable heart candidates. Existing OCR hearts are preserved; uncertain candidates are not inserted automatically.
 - No new model download; model cache unchanged. Diagnostic version and shell cache updated. Mobile OCR and deployment verification pending.
+
+## v0.13
+- 일본어 세로쓰기 로컬 PaddleOCR 결과에만 작은 가나 누락·대문자 오인식의 모양/위치 기반 보정 및 보수적 장음 누락 복원을 추가. 모호한 장음은 확인 후보로 표시. 가로쓰기 및 다른 언어/외부 OCR에는 신규 보정 미적용.
+- 기존 기호 자동 복원 옵션으로 제어하며 원시 OCR은 그대로 유지. 기존 기호와 수정 위치 충돌 시 신규 보정을 보류. 별도 OCR, 재배열, 모델 변경 또는 사전 다운로드 없음.
+- 기존 진단 JSON과 검증 이미지 재생 검증. 실제 스마트폰에서 신규 엔진 추론과 속도는 미검증. 새로운 글꼴이나 대시/세로획에서 오판 가능.
