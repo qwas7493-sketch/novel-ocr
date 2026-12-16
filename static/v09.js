@@ -14,8 +14,8 @@ function data09(){
   const ps=items.map(i=>Position09.profile(ctx,i)),fit=Position09.fit(ps,a.unit);
   for(let j=0;j<items.length;j++){
    const i=items[j],u=Math.max(8,i.w),r=crop08(ctx,i.x-u*.08,i.y-u*.45,i.w+u*.16,i.h+u*1.0);
-   const shapes=r?Symbol08.scan(r.pixels.data,r.w,r.h,u).filter(c=>c.score>=.94&&c.margin>=.12).map(({pixels,...c})=>({...c,x:c.x+r.x,y:c.y+r.y})):[];
-   columns.set(i.id,{grid:Position09.grid(ps[j],fit),shapes});
+   const allShapes=r?Symbol08.scan(r.pixels.data,r.w,r.h,u).map(({pixels,...c})=>({...c,x:c.x+r.x,y:c.y+r.y})):[];
+   const shapes=allShapes.filter(c=>c.score>=.94&&c.margin>=.12);columns.set(i.id,{grid:Position09.grid(ps[j],fit),shapes,allShapes});
   }
  }
  cache09={base,img:runImage,key,columns};return {...cache09,a,ctx};

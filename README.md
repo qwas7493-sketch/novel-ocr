@@ -1,6 +1,6 @@
-# Novel OCR Test v0.5
+# Novel OCR Test v0.10
 
-GitHub Pages update package. Upload `novel-ocr-v0.5-update.zip` without extracting. Existing workflow applies it.
+GitHub Pages update package. Upload `novel-ocr-v0.10-update.zip` without extracting. Existing workflow applies it.
 
 - Existing PP-OCRv6 Small model cache (`novel-ocr-models-ppocrv6-small-1`) and model asset URLs unchanged. No automatic model download.
 - 1–4× recognition scaling, capped at 4096 pixels per side and 8 megapixels. Preprocess before enlargement. Actual dimensions displayed.
@@ -39,3 +39,12 @@ Validation: JavaScript syntax, desktop Chromium DOM test with original image (up
 - 이미지 템플릿 스코어 계산 최적화 및 현재 인식 이미지 검사 캐싱. 새 OCR 또는 API 호출 없음. 기존 SDK/모델 캐시 변경 없음.
 - 진단 (16) 최초 OCR + 기호 테스트 PNG 재현 검증: 7쌍의 양끝 인용부호 + 내부 ♥ 1개를 올바른 위치에 복원 후보로 확인. 나머지 모호한 내부 기호는 검수로 남음. 반복 적용 시 일괄 후보 중복 없음. 진단 (13) + 후리가나 PNG에서 放課後, 相澤, 明日, 場所, 個性, 希望 연결 후보 확인; 다른 후보는 불확실하거나 잘못 연결될 수 있음.
 - 실제 PaddleOCR 재실행, 브라우저 UI 및 스마트폰 속도는 미검증 (현재 환경의 Chromium 실행 파일 없음). 테스트 결과는 기존 진단의 좌표와 PNG를 대상으로 한 로컬 알고리즘 검증. 실제 다른 글꼴/배경의 결과는 반드시 확인.
+
+
+## v0.10
+- Existing PaddleOCR PP-OCRv6 Small model, SDK and independent model cache unchanged. Upload ZIP intact to existing update workflow. Base defaults: Japanese vertical, background removal, 1×.
+- Local glyph templates (JIS X 0208 plus kana and common symbols, Noto CJK serif/sans; license in static/FONT-LICENSE.txt) are regular app assets, not new OCR model downloads. Shared character grid and pixel masks; combine conservative shape and gap evidence, two-font sequence alignment, quotation pairing. Weak closing mark acceptance requires geometry, class margin and earlier opening evidence; unmatched new quote sets held for review. Auto restores 「」『』♥♡。、 when both font alignments support positions, retains existing raw OCR; no invented missing kana, no second OCR call.
+- Default ruby separate mode prevents pending readings mixing into main text; unresolved readings remain in diagnostics/review and export asks for confirmation. Built-in small reading list (not a complete Japanese dictionary), optional locally stored JSON mapping word to reading array or TSV plain text (word followed by readings). Exact reading match and credible position can be omitted automatically; special readings, unknown names, mixed/low-confidence or split candidates stay in review. Manual annotation by occurrence, independent undo. Splits combined ruby candidates using visible gap; detects likely missed side areas, but does not recognize those automatically or delete mixed text.
+- Diagnostic filename source basename + app version + preprocessing + requested scale; metadata includes source/import name, actual/requested scale, dimensions, crop, direction/layout, raw SDK metrics and correction stage timing, unresolved symbol/ruby candidates and reading decisions. Original OCR unchanged. Mobile timings still need measurement.
+- v0.10 JavaScript core tested against device diagnostics (17)/(18) and original fixtures: 40/40 target symbols incl. punctuation on symbol fixture; 17/17 target symbols on ruby fixture; 8 ordinary ruby decisions automatically omitted, 6 remaining split/unknown/special/low-confidence readings. Repeat scan no additional edits; precise manual special reading insertion and undo; diagnostic export raw unchanged. Test ran in Node with simulated UI/canvas context and real fixture pixel bytes; actual browser, mobile performance, different fonts/backgrounds and actual PaddleOCR inference not verified in this environment. Timing reported in diagnostics should be used for real-world validation.
+- v0.10 does not yet implement batch image/PDF/ZIP upload, page-level project saves, or full dictionary distribution. Existing layout, region retry and Novel Reader JSON export retained.
