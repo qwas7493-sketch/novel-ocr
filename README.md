@@ -1,6 +1,6 @@
-# Novel OCR Test v0.10
+# Novel OCR Test v0.11
 
-GitHub Pages update package. Upload `novel-ocr-v0.10-update.zip` without extracting. Existing workflow applies it.
+GitHub Pages update package. Upload `novel-ocr-v0.11-update.zip` without extracting. Existing workflow applies it.
 
 - Existing PP-OCRv6 Small model cache (`novel-ocr-models-ppocrv6-small-1`) and model asset URLs unchanged. No automatic model download.
 - 1–4× recognition scaling, capped at 4096 pixels per side and 8 megapixels. Preprocess before enlargement. Actual dimensions displayed.
@@ -48,3 +48,7 @@ Validation: JavaScript syntax, desktop Chromium DOM test with original image (up
 - Diagnostic filename source basename + app version + preprocessing + requested scale; metadata includes source/import name, actual/requested scale, dimensions, crop, direction/layout, raw SDK metrics and correction stage timing, unresolved symbol/ruby candidates and reading decisions. Original OCR unchanged. Mobile timings still need measurement.
 - v0.10 JavaScript core tested against device diagnostics (17)/(18) and original fixtures: 40/40 target symbols incl. punctuation on symbol fixture; 17/17 target symbols on ruby fixture; 8 ordinary ruby decisions automatically omitted, 6 remaining split/unknown/special/low-confidence readings. Repeat scan no additional edits; precise manual special reading insertion and undo; diagnostic export raw unchanged. Test ran in Node with simulated UI/canvas context and real fixture pixel bytes; actual browser, mobile performance, different fonts/backgrounds and actual PaddleOCR inference not verified in this environment. Timing reported in diagnostics should be used for real-world validation.
 - v0.10 does not yet implement batch image/PDF/ZIP upload, page-level project saves, or full dictionary distribution. Existing layout, region retry and Novel Reader JSON export retained.
+
+## v0.11
+- Image-based heart restoration (♥/♡) requires whole-cell glyph similarity >= 0.90 in both restoration paths. No size threshold or OCR/model changes. Existing OCR text is preserved.
+- Candidate: mobile OCR and deployment verification pending.
