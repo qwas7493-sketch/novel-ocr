@@ -1,7 +1,7 @@
 'use strict';
 let meta10=null,imageName10='',importName10='',resultBase10=null,rubyDone10=new Map(),rubyUndo10=[],symbolUndo10=[],cache10=null,lastReview10=null;
 const stamp10=()=>performance.now(),round10=n=>Math.round(n*10)/10;
-function capture10(sourceType='ocr'){const crop=rect?{...rect}:null;return {version:'0.15',sourceType,sourceFile:imageName10||null,importFile:sourceType==='import'?importName10:null,engine:sourceType==='import'?'external':engine,preprocess:sourceType==='import'?null:$('prep').value,requestedScale:sourceType==='import'?null:Number($('zoom').value),actualScale:sourceType==='import'||!crop?null:Math.round(preview.width/crop.w*1000)/1000,imageWidth:image?.width??null,imageHeight:image?.height??null,crop,recognitionWidth:preview.width,recognitionHeight:preview.height,languageHint:$('hint').value,direction:$('direction').value,layout:$('layoutMode').value,timing:{},createdAt:new Date().toISOString()};}
+function capture10(sourceType='ocr'){const crop=rect?{...rect}:null;return {version:'0.16',sourceType,sourceFile:imageName10||null,importFile:sourceType==='import'?importName10:null,engine:sourceType==='import'?'external':engine,preprocess:sourceType==='import'?null:$('prep').value,requestedScale:sourceType==='import'?null:Number($('zoom').value),actualScale:sourceType==='import'||!crop?null:Math.round(preview.width/crop.w*1000)/1000,imageWidth:image?.width??null,imageHeight:image?.height??null,crop,recognitionWidth:preview.width,recognitionHeight:preview.height,languageHint:$('hint').value,direction:$('direction').value,layout:$('layoutMode').value,timing:{},createdAt:new Date().toISOString()};}
 const refreshOld10=refresh;refresh=function(force=false){refreshOld10(force);lastReview10=null;};
 function reset10(){resultBase10=base;rubyDone10.clear();rubyUndo10=[];symbolUndo10=[];cache10=null;lastReview10=null;$('rubyUndo09').disabled=true;$('undoRegionEdit').disabled=true;$('undoBatch10').disabled=true;}
 const beforeLoad10=loadData;loadData=function(d,img,cropped=false){beforeLoad10(d,img,cropped);reset10();if(meta10){meta10.recognitionWidth=base.width;meta10.recognitionHeight=base.height;if(meta10.sourceType==='import'&&!meta10.sourceFile&&typeof d.metadata?.sourceFile==='string')meta10.sourceFile=d.metadata.sourceFile;}};
@@ -72,7 +72,38 @@ function suggest10(d,cache){
   a.p={...a.p,next:merged.next};
   if(merged.next!==i.text)plans.push({i,old:i.text,...merged});
  }
- return augmentKana13(d,cache,{...normal,plans,rows,ms:round10(stamp10()-t),heartAnalysisMs:already?0:heart.ms});
+ return extendQuality16(d,cache,augmentKana13(d,cache,{...normal,plans,rows,ms:round10(stamp10()-t),heartAnalysisMs:already?0:heart.ms}));
+}
+// Apply only after the existing v0.15 symbol/kana plans, and only to untouched raw lines.
+function extendQuality16(d,cache,p){
+ if(!localMode||$('direction').value!=='vertical'||$('hint').value!=='ja'||engine!=='paddle'||meta10?.sourceType!=='ocr')return p;
+ const began=stamp10(),raw=normalize(rawData).items,plans=new Map(p.plans.map(x=>[x.i.id,x]));
+ const body=d.a.groups.flat().filter(i=>!d.a.ruby.has(i.id));
+ for(const i of body){
+  if(raw[i.id]?.text!==i.text)continue;
+  const old=plans.get(i.id),initial=old?.next??i.text,c=cache.cols.get(i.id);
+  if(!c||!cache.kana13)continue;
+  const virtual={...i,text:initial};
+  const oldShape=p.byId?.get(i.id);
+  const q=[...c.types.values()].some(x=>'「」『』'.includes(x.mark))?(oldShape?.initial===initial?oldShape.p:Position10.propose(virtual,c.grid,c.cs,c.types)):null;
+  const region=cache.kana13.regions.find(r=>r.id===i.id);
+  const k=region?.cells.some(x=>x.bar)?Kana13.analyze(cache.kana13,virtual):null;
+  const edits=Quality16.proposals(initial,virtual,q?{...q,quality:c.grid.quality}:null,k);
+  if(!edits.length)continue;
+  const next=Kana13.apply(initial,edits);
+  plans.set(i.id,{...old,i,old:i.text,next,count:(old?.count||0)+edits.length,quality16:edits.map(e=>({index:e.k,next:e.str,kind:e.kind}))});
+  // Preserve only still-valid, nonoverlapping pending review anchors.
+  const pending=cache.kana13Pending?.get(i.id)||(!old?{old:initial,rows:(p.kana13Review||[]).filter(x=>x.i===i).map(x=>x.q)}:null);
+  if(pending?.old===initial){
+   const candidates=pending.rows.filter(r=>!edits.some(e=>r.kind==='bar'&&r.anchor?.k===e.k&&e.str==='ー')).map(r=>{
+    const a=r.anchor;if(!a)return r;
+    if(edits.some(e=>Kana13.conflict(e,a)))return {...r,anchor:null};
+    return {...r,anchor:{...a,k:a.k+edits.filter(e=>e.k<a.k).length}};
+   });
+   cache.kana13Pending.set(i.id,{old:next,rows:candidates});
+  }
+ }
+ return {...p,plans:[...plans.values()],ms:round10(p.ms+stamp10()-began)};
 }
 // New plans use the same original text coordinates; existing symbol edits win conflicts.
 function augmentKana13(d,cache,p){
@@ -134,8 +165,8 @@ function renderKana13(d,p){
   const skip=document.createElement('button');skip.textContent='무시';skip.onclick=()=>row.remove();body.append(btn,skip);row.append(cv,body);$('quoteList').append(row);
  }
 }
-function rollbackSymbols10(){const batch=symbolUndo10.at(-1);if(!batch||batch.base!==base||busy||!preserve())return;if(batch.edits.some(e=>!lines.includes(e.i)||e.i.text!==e.next)){alert('다른 수정이 먼저 반영되었습니다. 해당 수정부터 취소하세요.');return;}for(const e of batch.edits)e.i.text=e.old;if(meta10?.kana13)meta10.kana13.applied=meta10.kana13.applied.filter(x=>!batch.edits.some(e=>e.i.id===x.id&&e.kana13?.some(k=>k.index===x.index&&k.next===x.next)));symbolUndo10.pop();refresh(true);scan10(false);};
-function applySymbols10(plans){const edits=plans.filter(p=>lines.includes(p.i)&&p.i.text===p.old&&p.next!==p.old);if(!edits.length)return 0;symbolUndo10.push({base,edits});for(const e of edits){e.i.text=e.next;if(e.kana13?.length&&meta10){meta10.kana13??={applied:[],candidates:[]};meta10.kana13.applied.push(...e.kana13.map(k=>({id:e.i.id,...k})));}}return edits.reduce((n,e)=>n+e.count,0);}
+function rollbackSymbols10(){const batch=symbolUndo10.at(-1);if(!batch||batch.base!==base||busy||!preserve())return;if(batch.edits.some(e=>!lines.includes(e.i)||e.i.text!==e.next)){alert('다른 수정이 먼저 반영되었습니다. 해당 수정부터 취소하세요.');return;}for(const e of batch.edits)e.i.text=e.old;if(meta10?.kana13)meta10.kana13.applied=meta10.kana13.applied.filter(x=>!batch.edits.some(e=>e.i.id===x.id&&e.kana13?.some(k=>k.index===x.index&&k.next===x.next)));if(meta10?.quality16)meta10.quality16.applied=meta10.quality16.applied.filter(x=>!batch.edits.some(e=>e.i.id===x.id&&e.quality16?.some(k=>k.index===x.index&&k.next===x.next)));symbolUndo10.pop();refresh(true);scan10(false);};
+function applySymbols10(plans){const edits=plans.filter(p=>lines.includes(p.i)&&p.i.text===p.old&&p.next!==p.old);if(!edits.length)return 0;symbolUndo10.push({base,edits});for(const e of edits){e.i.text=e.next;if(e.quality16?.length&&meta10){meta10.quality16??={applied:[]};meta10.quality16.applied.push(...e.quality16.map(k=>({id:e.i.id,...k})));}if(e.kana13?.length&&meta10){meta10.kana13??={applied:[],candidates:[]};meta10.kana13.applied.push(...e.kana13.map(k=>({id:e.i.id,...k})));}}return edits.reduce((n,e)=>n+e.count,0);}
 function rubyEntries10(d,cache){const t=stamp10(),out=[];const byId=new Map(lines.map(i=>[i.id,i]));const colProposals=new Map();for(const [rid,bid] of d.a.ruby){const r=byId.get(rid),i=byId.get(bid),c=cache.cols.get(bid);if(!r||!i||!c)continue;let p=colProposals.get(bid);if(!p){p={a:Position10.align(c.grid,c.cs,c.types,i.text,0),b:Position10.align(c.grid,c.cs,c.types,i.text,1)};colProposals.set(bid,p);}
  const parts=Position10.splitRuby(d.ctx,r);for(let part=0;part<parts.length;part++){const q=parts[part],key=rid+':'+part;if(rubyDone10.has(key))continue;const hint=Position10.rubyHints(q,p);out.push({r,q,i,key,part,total:parts.length,hint,classification:Reading10.classify(q,hint)});}}
  return {out,ms:round10(stamp10()-t)};
@@ -174,7 +205,7 @@ const fileOld10=$('file').onchange;$('file').onchange=async e=>{const f=e.target
 const importOld10=$('importJson').onchange;$('importJson').onchange=async e=>{const f=e.target.files[0];if(!f||busy)return;const old=base,prev=meta10;importName10=f.name;meta10=capture10('import');await importOld10(e);if(base===old)meta10=prev;};
 $('run').onclick=async()=>{if(busy||modelBusy||!image)return;const prev=meta10,old=base,oldReport=report,started=stamp10(),token=imageToken;meta10=capture10();await runBefore09();if(base===old&&(!report||report===oldReport)){meta10=prev;return;}if(imageToken!==token)return;Object.assign(meta10.timing,runTiming15);meta10.timing.ocrWallMs=round10(stamp10()-started);meta10.timing.paddleMetrics=engine==='paddle'?rawData?.metrics||null:null;if(base!==old&&localMode&&runImage&&$('direction').value==='vertical'&&engine==='paddle'&&($('autoSymbols09').checked||$('autoRuby10').checked)){try{const r=scan10(true);if(r){$('status').textContent+=` · 보정 ${(r.ms/1000).toFixed(2)}초 · 총 ${((stamp10()-started)/1000).toFixed(2)}초`;if(compareRuns.length){compareRuns.at(-1).text=$('result').value;renderCompare();}}}catch(e){$('symbolSummary').textContent='보정 실패: '+e.message;}}
  meta10.timing.totalWallMs=round10(stamp10()-started);};
-const filename10=()=>{const m=meta10||{},name=(m.sourceFile||m.importFile||'image').replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,80),prep=({original:'원본',gray:'회색조',contrast:'명암',binary:'흑백',adaptive:'적응형',background:'배경제거'})[m.preprocess]||'조건미상';return `${name}_v0.15_${prep}_${m.requestedScale??'unknown'}x_진단.json`;};
+const filename10=()=>{const m=meta10||{},name=(m.sourceFile||m.importFile||'image').replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,80),prep=({original:'원본',gray:'회색조',contrast:'명암',binary:'흑백',adaptive:'적응형',background:'배경제거'})[m.preprocess]||'조건미상';return `${name}_v0.16_${prep}_${m.requestedScale??'unknown'}x_진단.json`;};
 $('json').onclick=()=>{const metadata={...(meta10||capture10('import')),currentDirection:$('direction').value,currentLayout:$('layoutMode').value,rubyMode:$('rubyMode').value,autoSymbols:$('autoSymbols09').checked,autoRuby:$('autoRuby10').checked,readingEntries:Reading10.count(),rubyDecisions:[...rubyDone10.values()],unresolvedRuby:lastReview10?.ruby.map(r=>({region:r.r.id,body:r.i.id,reading:r.q.text,hint:r.hint,classification:r.classification}))||[],missingRuby:lastReview10?.missing.map(r=>({body:r.i.id,x:r.x,y:r.y,w:r.w,h:r.h,broad:!!r.broad}))||[],unresolvedSymbols:lastReview10?.symbols.map(r=>({id:r.i.id,mark:r.c.mark,index:r.index,score:r.c.score}))||[]};let data;if(localMode&&base)data={format:'novel-ocr-diagnostic-v03',width:base.width,height:base.height,rec_texts:lines.map(i=>i.text),rec_polys:lines.map(i=>i.poly),rec_scores:lines.map(i=>i.score),raw:rawData,region:filterRect,excluded:[...excluded],editedText:$('result').value,metadata};else data={...report,editedText:$('result').value,metadata};download(filename10(),JSON.stringify(data,null,2),'application/json');};
 for(const id of ['txt','readerExport']){const old=$(id).onclick;$(id).onclick=()=>{if($('rubyMode').value==='separate'&&localMode&&base&&layoutFor(active(),$('direction').value).ruby.size&&!confirm('미확정 후리가나가 본문에서 분리되어 있습니다. 현재 본문 그대로 저장할까요?'))return;old();};}
 $('dictImport10').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8e6)throw Error('8 MB 이하 TSV 또는 JSON만 지원합니다.');const text=await f.text(),n=Reading10.load(text);let stored=true;try{localStorage.setItem('novel-ocr-readings10',text);}catch{stored=false;}$('dictStatus10').textContent=`사용자 사전 ${n}개 · 총 ${Reading10.count()}개 · ${stored?'기기 저장 완료':'현재 세션만 적용 (저장소 부족)'}`;}catch(err){$('dictStatus10').textContent=err.message;}finally{e.target.value='';}};

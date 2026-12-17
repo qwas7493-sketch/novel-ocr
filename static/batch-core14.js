@@ -12,6 +12,10 @@ const BatchCore14=(()=>{
  function pixels(c,w,h){if(!validCrop(c)||w<5||h<5)throw Error('영역 또는 이미지 크기가 올바르지 않습니다.');let x=Math.min(w-5,Math.max(0,Math.round(c.x*w))),y=Math.min(h-5,Math.max(0,Math.round(c.y*h)));return {x,y,w:Math.max(5,Math.min(w-x,Math.round((c.x+c.w)*w)-x)),h:Math.max(5,Math.min(h-y,Math.round((c.y+c.h)*h)-y))}}
  function sort(p,mode=p.sort){p.sort=mode;if(mode==='asc'||mode==='desc')p.pages.sort((a,b)=>(mode==='asc'?1:-1)*collator.compare(a.name,b.name)||a.order-b.order);else if(mode==='upload')p.pages.sort((a,b)=>a.order-b.order)}
  function move(p,pageId,pos){const i=p.pages.findIndex(q=>q.id===pageId);if(i<0)return;const [q]=p.pages.splice(i,1);p.pages.splice(Math.max(0,Math.min(p.pages.length,pos)),0,q);p.sort='manual'}
+ // Move selected pages as a contiguous block, preserving their current relative order.
+ // pos is the final zero-based index of the first selected page, not an index before removal.
+ function moveMany(p,ids,pos){const set=new Set(ids),block=p.pages.filter(q=>set.has(q.id)),rest=p.pages.filter(q=>!set.has(q.id));if(!block.length||!Number.isInteger(pos)||pos<0||pos>rest.length)return false;p.pages=[...rest.slice(0,pos),...block,...rest.slice(pos)];p.sort='manual';return true}
+ function cropChanges(p,next){return next.pages.filter(q=>p.pages.includes(q)&&JSON.stringify(effectiveCrop(p,q))!==JSON.stringify(effectiveCrop(next,q))).length}
  function newPage(f,hash,order){return {id:id(),name:f.name,size:f.size,hash,order,status:'pending',text:'',diagnostic:null,error:'',needsRerun:false,settingsKey:null,sourceChanged:false}}
  function match(p,f,h,connected){const candidates=p.pages.filter(q=>q.hash===h&&q.size===f.size);return candidates.find(q=>!connected.has(q.id)&&q.name===f.name)||candidates.find(q=>!connected.has(q.id))||null}
  function joined(p){let text='',prev=null;for(const q of p.pages){if(q.status!=='done'&&q.diagnostic===null){prev=null;continue}const s=q.text;if(!s.trim())continue;if(!text){text=s;prev=q;continue}
@@ -39,6 +43,6 @@ const BatchCore14=(()=>{
   });for(const q of p.pages)if(q.diagnostic&&!q.settingsKey)q.settingsKey=signature(p,q);return p;
  }
  async function hash(f){if(!globalThis.crypto?.subtle)throw Error('HTTPS 환경에서 이미지 해시 확인이 필요합니다.');const b=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')}
- return {project,full,validCrop,effectiveCrop,signature,stale,pixels,sort,move,newPage,match,joined,title,stem,timestamp,reader,backup,restore,hash,defaults};
+ return {project,full,validCrop,effectiveCrop,signature,stale,pixels,sort,move,moveMany,cropChanges,newPage,match,joined,title,stem,timestamp,reader,backup,restore,hash,defaults};
 })();
 if(typeof module!=='undefined')module.exports=BatchCore14;

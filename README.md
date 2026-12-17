@@ -1,6 +1,14 @@
-# Novel OCR Test v0.15
+# Novel OCR Test v0.16
 
-GitHub Pages update package. Upload `novel-ocr-v0.15-update.zip` without extracting. Existing workflow applies it.
+GitHub Pages update package. Upload `novel-ocr-v0.16-update.zip` without extracting. Existing workflow applies it.
+
+## v0.16 — 세로쓰기 보정 및 페이지 관리
+- 일본어 세로쓰기 로컬 OCR에 한해, v0.15의 기존 복원 결과를 기준으로 두 글꼴 위치/끝부분 형상 조건을 통과한 따옴표와 이미지 장음 후보를 제한적으로 삽입. 작은 가나·하트 규칙, 원시 OCR 및 모델 자산은 그대로 유지. 새 삽입 내용은 진단 metadata.quality16.applied에 기록하고 기호 일괄 취소로 되돌릴 수 있음.
+- 상하단의 끝·시작 위치와 문장부호를 기준으로 같은 페이지 안의 문장 연결 개선. 펼침면의 다른 물리 페이지 경계는 분리 유지.
+- OCR 설정 화면 이전/다음 및 페이지 번호 이동. 페이지 관리의 체크박스로 다중 선택, 전체 선택/해제. 체크한 페이지들이 입력한 최종 시작 위치부터 기존 상대 순서대로 이동. 미선택 상태에서는 기존 단일 페이지 동작. 삭제 확인, 홀짝 영역 변경 확인 및 기존 결과 보존/재인식 표시.
+- 이전 작업 자동 저장 DB, 백업 JSON, TXT, Novel Reader JSON 및 모델 캐시 호환 유지. 이미지 재연결 방식 유지.
+- Worker/GPU/멀티스레드 등 엔진 구조 변경은 보류. 실기기에서 입력 및 출력 품질과 UI를 재확인할 것.
+- 업데이트 전 현재 작업 백업 JSON 저장 권장. ZIP은 기존 GitHub Pages 업데이트 절차와 동일하게 업로드. 
 
 - Existing PP-OCRv6 Small model cache (`novel-ocr-models-ppocrv6-small-1`) and model asset URLs unchanged. No automatic model download.
 - 1–4× recognition scaling, capped at 4096 pixels per side and 8 megapixels. Preprocess before enlargement. Actual dimensions displayed.

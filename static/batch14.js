@@ -1,11 +1,15 @@
 'use strict';
 (()=>{
  const C=BatchCore14, get=id=>document.getElementById(id), files=new Map();let p=C.project(),selected=null,working=false,stop=false,adding=false,viewToken=0,loaded=null,follow=true,windowStart=0,settingsReady=false,cropSide='odd',cropLocked=true,booting=true,saveBlocked=false,saveFailed=false,saveSerial=0,editTimer=null,dirty=new Set(),runStart=0,runDone=0,runTotal=0,wakeLock=null;
+ const checked16=new Set();
  const originalRun=$('run').onclick, originalTab=tab;
  const batch=get('batch14'), panel=get('batchPageList'), cv=get('batchPreview'), ctx=cv.getContext('2d');
  const controls=['prep','hint','zoom','direction','layoutMode','rubyMode','indent','autoSymbols09','autoRuby10'];
  const changeLocked=()=>working||adding||busy||modelBusy||booting;
  const page=()=>p.pages.find(q=>q.id===selected);
+ const selectedPages=()=>checked16.size?p.pages.filter(q=>checked16.has(q.id)):p.pages.filter(q=>q.id===selected);
+ const syncCropSide=()=>{const i=p.pages.indexOf(page());if(i>=0)cropSide=i%2?'even':'odd'};
+ const cropWarning=next=>{const n=C.cropChanges(p,next);return n?'\n홀짝 인식 영역이 변경되는 '+n+'페이지는 기존 결과를 유지하고 필요한 경우 재인식 대상으로 표시합니다.':''};
  const setMsg=s=>get('batchMsg').textContent=s;
  const cropKey=()=>p.cropMode==='split'?(cropSide==='odd'?'oddCrop':'evenCrop'):'crop';
  const currentCrop=()=>p[cropKey()];
@@ -37,8 +41,8 @@
  function cropFromFields(){const c=Object.fromEntries(['x','y','w','h'].map(k=>[k,Number(get('batchCrop'+k).value)/100]));if(!C.validCrop(c)){setMsg('영역은 0~100% 안에 있어야 합니다.');fillCrop();return}applyArea(c)}
  get('batchCropApply').onclick=cropFromFields;get('batchCropReset').onclick=()=>applyArea(C.full());
  get('batchCropLock').onclick=()=>{cropLocked=!cropLocked;fillCrop();drawPreview();render()};
- get('batchCropMode').onchange=e=>{p.cropMode=e.target.value;refreshStale();fillCrop();render();saveNow();showPreview()};
- get('batchCropSide').onchange=e=>{cropSide=e.target.value;const q=p.pages.find((q,i)=>files.has(q.id)&&i%2===(cropSide==='odd'?0:1));if(q)choose(q.id);else{fillCrop();showPreview()}};
+ get('batchCropMode').onchange=e=>{p.cropMode=e.target.value;syncCropSide();refreshStale();fillCrop();render();saveNow();showPreview()};
+ get('batchCropSide').onchange=e=>{cropSide=e.target.value;const q=p.pages.find((q,i)=>i%2===(cropSide==='odd'?0:1)&&files.has(q.id))||p.pages.find((q,i)=>i%2===(cropSide==='odd'?0:1));if(q)choose(q.id);else{fillCrop();showPreview()}};
  get('batchCopyCrop').onclick=()=>{if(cropLocked||changeLocked())return;p.oddCrop={...p.crop};p.evenCrop={...p.crop};refreshStale();fillCrop();drawPreview();render();saveNow()};
  function releasePreview(){viewToken++;loaded?.close();loaded=null;cv.width=cv.height=1;get('batchPreviewLabel').textContent='이미지를 연결한 페이지를 선택하세요.';get('batchReviewImage').width=get('batchReviewImage').height=1}
  function drawPreview(){if(!loaded||working||adding)return;const w=cv.width,h=cv.height;ctx.drawImage(loaded,0,0,w,h);const c=currentCrop();ctx.fillStyle='rgba(20,25,35,.45)';ctx.fillRect(0,0,w,h);ctx.drawImage(loaded,c.x*loaded.width,c.y*loaded.height,c.w*loaded.width,c.h*loaded.height,c.x*w,c.y*h,c.w*w,c.h*h);ctx.strokeStyle='#3895ff';ctx.lineWidth=2;ctx.strokeRect(c.x*w,c.y*h,c.w*w,c.h*h);if(!cropLocked){ctx.fillStyle='#fff';for(const x of [c.x,c.x+c.w/2,c.x+c.w])for(const y of [c.y,c.y+c.h/2,c.y+c.h])if(x!==c.x+c.w/2||y!==c.y+c.h/2){ctx.fillRect(x*w-5,y*h-5,10,10);ctx.strokeRect(x*w-5,y*h-5,10,10)}}}
@@ -50,7 +54,7 @@
  cv.onpointercancel=()=>{if(dragStart)p[cropKey()]=dragStart.c;dragStart=null;fillCrop();drawPreview()};
  cv.onpointerup=e=>{if(!dragStart)return;const c=dragged(e),old=dragStart.c;dragStart=null;p[cropKey()]=old;if(C.validCrop(c)&&c.w>=.005&&c.h>=.005)applyArea(c);else{fillCrop();drawPreview()}};
  const statusLabel=q=>({pending:'대기',running:'인식 중',done:'완료',failed:'실패'})[q.status]+(q.needsRerun?' · 재인식 필요':'')+(files.has(q.id)?'':' · 이미지 미연결');
- function choose(id,user=true){selected=id;if(user)follow=false;const ix=p.pages.findIndex(q=>q.id===id);if(ix>=0){windowStart=Math.floor(ix/40)*40;cropSide=ix%2?'even':'odd';}fillCrop();render();if(!working)showPreview()}
+ function choose(id,user=true){if(dragStart){p[cropKey()]=dragStart.c;dragStart=null;}selected=id;if(user)follow=false;const ix=p.pages.findIndex(q=>q.id===id);if(ix>=0){windowStart=Math.floor(ix/40)*40;cropSide=ix%2?'even':'odd';}fillCrop();render();if(!working)showPreview()}
  function render(){
   const q=page(),count=p.pages.length,done=p.pages.filter(x=>x.status==='done').length,failed=p.pages.filter(x=>x.status==='failed').length,n=files.size;
   get('batchProgress').max=Math.max(count,1);get('batchProgress').value=done;get('batchStats').textContent=`완료 ${done}/${count} · 실패 ${failed} · 이미지 연결 ${n}/${count}`;
@@ -58,12 +62,13 @@
   get('batchStale').textContent=p.pages.some(x=>x.needsRerun)?'설정/이미지 변경: 재인식 필요 '+p.pages.filter(x=>x.needsRerun).length+'페이지 (기존 결과 유지)':'';
   
   get('batchSort').value=p.sort;windowStart=Math.max(0,Math.min(windowStart,Math.floor(Math.max(count-1,0)/40)*40));
-  panel.replaceChildren();p.pages.slice(windowStart,windowStart+40).forEach((x,j)=>{const b=document.createElement('button');b.type='button';b.className='batchPage14'+(x.id===selected?' current14':'');const a=document.createElement('strong');a.textContent=(windowStart+j+1)+'. '+x.name;const s=document.createElement('small');s.textContent=statusLabel(x);b.append(a,s);b.onclick=()=>choose(x.id);panel.append(b)});
+  const scroll=panel.scrollTop;panel.replaceChildren();p.pages.slice(windowStart,windowStart+40).forEach((x,j)=>{const entry=document.createElement('div');entry.className='batchEntry16';const label=document.createElement('label');label.className='batchCheck16';const cb=document.createElement('input');cb.type='checkbox';cb.checked=checked16.has(x.id);cb.disabled=changeLocked();cb.setAttribute('aria-label',(windowStart+j+1)+'번 페이지 선택');cb.onchange=()=>{if(changeLocked())return;if(cb.checked)checked16.add(x.id);else checked16.delete(x.id);render()};label.append(cb);const b=document.createElement('button');b.type='button';b.className='batchPage14'+(x.id===selected?' current14':'');const a=document.createElement('strong');a.textContent=(windowStart+j+1)+'. '+x.name;const s=document.createElement('small');s.textContent=statusLabel(x);b.append(a,s);b.onclick=()=>choose(x.id);entry.append(label,b);panel.append(entry)});panel.scrollTop=scroll;
+  const ix=p.pages.indexOf(q);get('batchOCRPosition').textContent=count?(ix+1)+' / '+count:'이미지 없음';get('batchOCRNumber').max=count;get('batchNumber').max=count;get('batchOCRPrev').disabled=ix<=0;get('batchOCRNext').disabled=ix<0||ix+1>=count;get('batchOCRGo').disabled=!count;get('batchOCRNumber').disabled=!count;get('batchPrevPage').disabled=ix<=0;get('batchNextPage').disabled=ix<0||ix+1>=count;get('batchSelectionCount').textContent=checked16.size+'개 선택';get('batchSelectAll').disabled=changeLocked()||!count||checked16.size===count;get('batchSelectNone').disabled=changeLocked()||!checked16.size;
   get('batchListRange').textContent=count?`${windowStart+1}–${Math.min(count,windowStart+40)} / ${count}`:'이미지 없음';get('batchPrevList').disabled=windowStart===0;get('batchNextList').disabled=windowStart+40>=count;
   const editor=get('batchText');if(editor.dataset.page!==q?.id||document.activeElement!==editor){editor.value=q?.text||'';editor.dataset.page=q?.id||''}editor.disabled=working||!q||q.status==='running'||(q.status!=='done'&&!q.diagnostic);
   get('batchPageName').textContent=q?`${p.pages.indexOf(q)+1}. ${q.name} · ${statusLabel(q)}`:'페이지 선택';get('batchPageError').textContent=q?.error||'';
   const locked=changeLocked();for(const id of ['batchFiles','batchReplace','batchDelete','batchMove','batchCropApply','batchCropReset','batchSort','batchRestore','batchNew','batchInsert','batchStart','batchRetry','batchReOCR','batchTab','workTab','settingsTab','batchUseSingle','batchReAll','batchCropMode','batchCropSide','batchCopyCrop','batchCropLock','batchWake','batchTitle','batchAuthor','batchJoin',...controls.map(k=>'batch_'+k),...['x','y','w','h'].map(k=>'batchCrop'+k)])get(id).disabled=locked;
-  for(const id of ['batchReplace','batchDelete','batchMove','batchReOCR'])get(id).disabled=locked||!q;
+  for(const id of ['batchReplace','batchReOCR'])get(id).disabled=locked||!q;for(const id of ['batchDelete','batchMove'])get(id).disabled=locked||!selectedPages().length;
   get('batchReOCR').disabled=locked||!q||!files.has(q.id);get('batchReAll').disabled=locked||!n;get('batchCropSide').disabled=locked||p.cropMode!=='split';get('batchCopyCrop').disabled=locked||cropLocked||p.cropMode!=='split';for(const k of ['batchCropApply','batchCropReset',...['x','y','w','h'].map(k=>'batchCrop'+k)])get(k).disabled=locked||cropLocked;
   get('batchStart').disabled=locked||!p.pages.some(x=>files.has(x.id)&&(x.status==='pending'||x.needsRerun&&x.status!=='failed'));
   get('batchRetry').disabled=locked||!p.pages.some(x=>x.status==='failed'&&files.has(x.id));get('batchStop').disabled=!working||stop;
@@ -73,13 +78,16 @@
  get('batchText').onblur=()=>{if(editTimer)saveNow()};
  get('batchTitle').oninput=e=>{p.title=e.target.value;later()};get('batchAuthor').oninput=e=>{p.author=e.target.value;later()};for(const id of ['batchTitle','batchAuthor'])get(id).onblur=()=>{if(editTimer)saveNow()};get('batchJoin').onchange=e=>{p.join=e.target.value;saveNow()};
  get('batchPrevPage').onclick=()=>{const i=p.pages.indexOf(page());if(i>0)choose(p.pages[i-1].id)};
- get('batchNextPage').onclick=()=>{const i=p.pages.indexOf(page());if(i+1<p.pages.length)choose(p.pages[i+1].id)};
- get('batchSort').onchange=e=>{C.sort(p,e.target.value);refreshStale();if(page())choose(page().id);else render();saveNow()};get('batchPrevList').onclick=()=>{windowStart-=40;render()};get('batchNextList').onclick=()=>{windowStart+=40;render()};
+ get('batchNextPage').onclick=()=>{const i=p.pages.indexOf(page());if(i>=0&&i+1<p.pages.length)choose(p.pages[i+1].id)};
+ get('batchOCRPrev').onclick=get('batchPrevPage').onclick;get('batchOCRNext').onclick=get('batchNextPage').onclick;
+ get('batchOCRGo').onclick=()=>{const n=Number(get('batchOCRNumber').value);if(Number.isInteger(n)&&p.pages[n-1])choose(p.pages[n-1].id);else setMsg('유효한 페이지 번호를 입력하세요.');};
+ get('batchSelectAll').onclick=()=>{if(changeLocked())return;for(const q of p.pages)checked16.add(q.id);render()};get('batchSelectNone').onclick=()=>{if(changeLocked())return;checked16.clear();render()};
+ get('batchSort').onchange=e=>{if(changeLocked())return;const next={...p,pages:[...p.pages]};C.sort(next,e.target.value);const warning=cropWarning(next);if(warning&&!confirm('페이지 정렬을 변경할까요?'+warning)){get('batchSort').value=p.sort;return}p.pages=next.pages;p.sort=next.sort;refreshStale();if(page())choose(page().id);else render();saveNow()};get('batchPrevList').onclick=()=>{windowStart-=40;render()};get('batchNextList').onclick=()=>{windowStart+=40;render()};
  get('batchGo').onclick=()=>{const q=p.pages[Number(get('batchNumber').value)-1];if(q)choose(q.id)};
- get('batchMove').onclick=()=>{const q=page(),n=Number(get('batchNumber').value);if(q&&Number.isInteger(n)&&n>=1&&n<=p.pages.length){C.move(p,q.id,n-1);refreshStale();choose(q.id);saveNow()}else setMsg('이동할 페이지 번호를 입력하세요.')};
- get('batchDelete').onclick=()=>{const q=page();if(!q||!confirm(q.name+' 페이지를 삭제할까요? 인식 결과도 제거됩니다.'))return;const i=p.pages.indexOf(q);files.delete(q.id);p.pages.splice(i,1);refreshStale();choose(p.pages[Math.min(i,p.pages.length-1)]?.id||null);saveNow(false,[q.id])};
+ get('batchMove').onclick=()=>{if(changeLocked())return;const group=selectedPages(),ids=group.map(q=>q.id),n=Number(get('batchNumber').value),next={...p,pages:[...p.pages]};if(!C.moveMany(next,ids,n-1)){setMsg('이동할 첫 페이지 번호를 입력하세요. 가능한 범위: 1–'+Math.max(1,p.pages.length-group.length+1));return}const warning=cropWarning(next);if(warning&&!confirm(group.length+'개 페이지를 이동할까요?'+warning))return;p.pages=next.pages;p.sort=next.sort;refreshStale();choose(ids[0]);saveNow();setMsg(group.length+'개 페이지 이동 완료')};
+ get('batchDelete').onclick=()=>{if(changeLocked())return;const group=selectedPages(),ids=new Set(group.map(q=>q.id));if(!group.length)return;const i=Math.min(...group.map(q=>p.pages.indexOf(q))),next={...p,pages:p.pages.filter(q=>!ids.has(q.id))};if(!confirm(group.length+'개 페이지를 삭제할까요? 해당 페이지의 인식 결과도 제거됩니다.'+cropWarning(next)))return;const keep=selected&&!ids.has(selected)?selected:next.pages[Math.min(i,next.pages.length-1)]?.id||null;for(const id of ids){files.delete(id);checked16.delete(id)}p.pages=next.pages;refreshStale();choose(keep);saveNow(false,[...ids]);setMsg(group.length+'개 페이지 삭제 완료')};
  get('batchUseSingle').onclick=()=>{readSingleSettings();refreshStale();fillSettings();render();saveNow();setMsg('단일 OCR 설정을 가져왔습니다.')};
- get('batchNew').onclick=()=>{if(p.pages.length&&!confirm('현재 작업을 비우시겠습니까? 먼저 JSON으로 백업하세요.'))return;files.clear();p=C.project();selected=null;windowStart=0;fillSettings();render();showPreview();saveNow(true)};
+ get('batchNew').onclick=()=>{if(p.pages.length&&!confirm('현재 작업을 비우시겠습니까? 먼저 JSON으로 백업하세요.'))return;files.clear();checked16.clear();p=C.project();selected=null;windowStart=0;fillSettings();render();showPreview();saveNow(true)};
  async function add(list,insert=false,replaceId=null){
   if(changeLocked()||!list.length)return;adding=true;releasePreview();render();let linked=0,created=0,skipped=0,errs=0;let order=p.pages.reduce((n,q)=>Math.max(n,q.order),-1)+1,insertAt=p.pages.findIndex(q=>q.id===selected)+1;
   try{for(const f of list){try{if(!/\.(png|jpe?g|webp)$/i.test(f.name)&&!/^image\/(png|jpeg|webp)$/.test(f.type))throw Error('지원하지 않는 이미지');setMsg(`이미지 확인 중 · ${linked+created+skipped+errs+1}/${list.length}`);const h=await C.hash(f);
@@ -92,7 +100,7 @@
   }catch(e){errs++;setMsg(e.message)}}
   if(!insert&&!replaceId)C.sort(p);
   if(!page())selected=p.pages[0]?.id||null;setMsg(`연결 ${linked} · 추가 ${created} · 중복 건너뜀 ${skipped} · 오류 ${errs}`);
-  }finally{adding=false;refreshStale();fillCrop();render();showPreview();saveNow()}
+  }finally{adding=false;refreshStale();syncCropSide();fillCrop();render();showPreview();saveNow()}
  }
  get('batchFiles').onchange=e=>{const a=Array.from(e.target.files);e.target.value='';add(a)};
  get('batchInsert').onclick=()=>get('batchInsertFile').click();get('batchInsertFile').onchange=e=>{const a=Array.from(e.target.files);e.target.value='';add(a,true)};
@@ -138,7 +146,7 @@
  get('batchBackup').onclick=()=>download(C.stem(p)+'_'+p.pages.length+'p_ocr_backup.json',JSON.stringify(C.backup(p),null,2),'application/json');
  get('batchReader').onclick=()=>{if(!warnPartial())return;try{download(C.stem(p)+'_'+p.pages.length+'p_원문.json',JSON.stringify(C.reader(p),null,2),'application/json')}catch(e){setMsg(e.message)}};
  get('batchDiagnostic').onclick=()=>{const q=page();if(q?.diagnostic){const m=q.diagnostic.metadata||{},prep=({original:'원본',gray:'회색조',contrast:'명암',binary:'흑백',adaptive:'적응형',background:'배경제거'})[m.preprocess]||'조건미상',name=C.stem({title:(m.sourceFile||q.name).replace(/\.[^.]+$/,''),author:'',pages:[]});download(`${name}_v${m.version||'0.14'}_${prep}_${m.requestedScale??'unknown'}x_진단.json`,JSON.stringify({...q.diagnostic,editedText:q.text},null,2),'application/json')}};
- get('batchRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||changeLocked())return;adding=true;render();try{const next=C.restore(JSON.parse(await f.text()));if(p.pages.length&&!confirm('기존 작업을 이 백업으로 교체할까요? 현재 작업은 먼저 백업하세요.'))return;files.clear();p=next;selected=p.pages[0]?.id||null;windowStart=0;settingsReady=true;fillSettings();setMsg('백업 복원 완료. 필요한 원본 이미지만 다시 올려 주세요.');saveNow(true)}catch(e){setMsg('복원 실패: '+e.message)}finally{adding=false;render();showPreview()}};
+ get('batchRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||changeLocked())return;adding=true;render();try{const next=C.restore(JSON.parse(await f.text()));if(p.pages.length&&!confirm('기존 작업을 이 백업으로 교체할까요? 현재 작업은 먼저 백업하세요.'))return;files.clear();checked16.clear();p=next;selected=p.pages[0]?.id||null;windowStart=0;settingsReady=true;fillSettings();setMsg('백업 복원 완료. 필요한 원본 이미지만 다시 올려 주세요.');saveNow(true)}catch(e){setMsg('복원 실패: '+e.message)}finally{adding=false;render();showPreview()}};
  fillSettings();switchSub('pages');render();
- (async()=>{try{const saved=await BatchStore15.load();if(saved){p=C.restore(saved);selected=p.pages[0]?.id||null;settingsReady=true;get('batchSaveState').textContent='이전 작업 자동 복원 · 원본 이미지 다시 연결';setMsg('이전 작업 자동 복원 완료. 필요한 원본을 다시 선택하세요.')}else get('batchSaveState').textContent='자동 저장 준비 완료'}catch(e){saveBlocked=true;get('batchSaveState').textContent='자동 저장 사용 불가: '+e.message+' · 수동 백업을 이용하세요.'}finally{booting=false;fillSettings();render()}})();
+ (async()=>{try{const saved=await BatchStore15.load();if(saved){p=C.restore(saved);selected=p.pages[0]?.id||null;settingsReady=true;get('batchSaveState').textContent='이전 작업 자동 복원 · 원본 이미지 다시 연결';setMsg('이전 작업 자동 복원 완료. 필요한 원본을 다시 선택하세요.')}else get('batchSaveState').textContent='자동 저장 준비 완료'}catch(e){saveBlocked=true;get('batchSaveState').textContent='자동 저장 사용 불가: '+e.message+' · 수동 백업을 이용하세요.'}finally{booting=false;syncCropSide();fillSettings();render()}})();
 })();
